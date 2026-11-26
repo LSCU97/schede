@@ -10,6 +10,10 @@ button{font:inherit;color:inherit;cursor:pointer} [hidden]{display:none!importan
 .dc small{display:block;font-weight:500;font-size:12px;color:var(--muted)} .dc.on{background:var(--ink);border-color:var(--ink);color:#fff} .dc.on small{color:#fff;opacity:.8}
 main{max-width:720px;margin:0 auto;padding:12px}
 .day h2{font:700 27px/1.1 var(--f-display);text-transform:uppercase;letter-spacing:.02em;margin:6px 2px 2px} .meta{margin:0 2px 12px;color:var(--muted);font-size:14px}
+.saved{margin:-6px 2px 10px;font-size:13px;font-weight:600;color:#13805a}
+.lastb{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;border:1px solid var(--line-2);background:var(--surface);border-radius:14px;padding:10px 12px;margin:0 0 12px}
+.lastb span{display:block;font-size:12.5px;color:var(--muted)} .lastb b{display:block;font-size:15.5px} .lastb em{flex:none;font-style:normal;font-weight:700;color:var(--accent)} .lastb:disabled{opacity:.8}
+.diag{font-size:12.5px;color:var(--muted);margin:10px 0 0}
 .tip{margin:-4px 2px 12px;font-size:14px;color:var(--ink-2);background:var(--accent-soft);border-radius:12px;padding:10px 12px}
 .ex{background:var(--surface);border-radius:16px;padding:12px;margin:0 0 12px;box-shadow:0 1px 3px rgba(0,0,0,.07);border-left:5px solid transparent} .ex.done{border-left-color:#1baf7a}
 .exh{display:flex;gap:10px;align-items:flex-start} .fig{flex:0 0 88px;border:0;background:var(--surface-2);border-radius:12px;padding:4px} .fig svg{display:block;width:100%;height:auto}
@@ -65,6 +69,9 @@ main{max-width:720px;margin:0 auto;padding:12px}
   const X = (aw, l, k) => st.x[aw + '|' + l + '|' + k] || {};
   const weekNow = () => Math.floor(Math.round((pd(iso(new Date())) - pd(D.s)) / 864e5) / 7);
   const save = () => { st.w = D.o + wi; saveOk = LS.set(key, st); };
+  const touchData = () => { st.last = {aw: D.o + wi, d: (D.d[di]||{}).i, t: Date.now()}; st.ts = st.last.t; };
+  const hhmm = t => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2,'0'); };
+  const whenT = t => (iso(new Date(t))===iso(new Date()) ? 'oggi' : fdayW(iso(new Date(t)))) + ' alle ' + hhmm(t);
   let tt = null;
   const toast = m => { let t = document.querySelector('.toast'); if (!t) { t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); document.body.append(t); }
     t.textContent = m; t.hidden = false; clearTimeout(tt); tt = setTimeout(()=>{ t.hidden = true; }, 4000); };
@@ -102,12 +109,16 @@ main{max-width:720px;margin:0 auto;padding:12px}
       <div class="exn"><span class="lab">${esc(l.a)}</span><h3>${esc(l.n)}</h3><p class="m">${esc(l.m)}${(l.L||[])[w] ? ' · ' + esc(l.L[w]) : ''}</p></div></div>
       ${l.c ? `<p class="cue">${esc(l.c)}</p>` : ''}${hi ? `<button class="rb" data-a="rest" data-s="${hi}">⏱ Recupero ${rest}</button>` : ''}<ol class="sets">${rows}</ol>${prev ? `<p class="prev">La settimana prima: ${esc(prev)}</p>` : ''}</article>`;
   }
+  const savedHTML = () => st.ts && saveOk ? `<p class="saved">✓ Salvato su questo telefono · ultima modifica ${whenT(st.ts)}</p>` : '';
+  function lastHTML(d, aw, n){ const L = st.last; if (n || !L || (L.aw===aw && L.d===d.i)) return ''; const ld = D.d.find(x=>x.i===L.d); if (!ld) return '';
+    const ok = L.aw - D.o >= 0 && L.aw - D.o < D.k;
+    return `<button class="lastb" data-a="golast"${ok ? '' : ' disabled'}><div><span>Ultimo allenamento segnato</span><b>${esc(ld.n)} · ${fdayW(iso(new Date(L.t)))}${L.aw!==aw ? ' · settimana ' + (L.aw+1) : ''}</b></div>${ok ? '<em>Rivedi ›</em>' : ''}</button>`; }
   function dayHTML(d, w, aw){
     const s = dayStat(d), when = st.dd[aw + '|' + d.i], grp = {}; (d.g||[]).forEach(g=>{ grp[g[0]] = g; });
     const wc = o => o ? `<details class="wc"><summary>${esc(o.n)}</summary><ol>${(o.s||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ol></details>` : '';
     const gn = n => n===2 ? 'Superserie' : n===3 ? 'Trisserie' : 'Giant set';
     return `<section class="day"><h2>${esc(d.n)}</h2><p class="meta">${d.t && d.t[w] ? 'circa ' + d.t[w] + ' min · ' : ''}${d.l.length} ${d.l.length===1 ? 'esercizio' : 'esercizi'} · ${s[0]} di ${s[1]} serie fatte${when ? ' · iniziato ' + fdayW(when) : ''}</p>
-      ${s[0] ? '' : '<p class="tip">Tocca ✓ alla fine di ogni serie: parte il timer del recupero. Nelle serie a tempo tocca ▶.</p>'}
+      ${savedHTML()}${lastHTML(d, aw, s[0])}${s[0] ? '' : '<p class="tip">Tocca ✓ alla fine di ogni serie: parte il timer del recupero. Nelle serie a tempo tocca ▶.</p>'}
       ${wc(d.wu)}${d.l.map((l,i)=>(grp[i] ? `<p class="grp">${gn(grp[i].length)}: ${grp[i].map(j=>esc((d.l[j]||{}).a)).join(' + ')} uno dopo l’altro, poi recupera</p>` : '') + exHTML(l, w, aw)).join('')}${wc(d.cd)}</section>`;
   }
   function render(keep){
@@ -128,7 +139,7 @@ main{max-width:720px;margin:0 auto;padding:12px}
   }
   const lineOf = id => (D.d[di] ? D.d[di].l : []).find(l=>l.i===id);
   function markDone(l, k){ const s = S((l.w[wi]||[])[k]), aw = D.o + wi, kk = aw + '|' + l.i + '|' + k, v = st.x[kk] || {};
-    v.ok = 1; v.t = Date.now(); if (!v.kg && s.kg>0 && s.sec==null) v.kg = kgT(s.kg); const dk = aw + '|' + D.d[di].i; if (!st.dd[dk]) st.dd[dk] = iso(new Date()); st.x[kk] = v; save(); return s; }
+    v.ok = 1; v.t = Date.now(); if (!v.kg && s.kg>0 && s.sec==null) v.kg = kgT(s.kg); const dk = aw + '|' + D.d[di].i; if (!st.dd[dk]) st.dd[dk] = iso(new Date()); st.x[kk] = v; touchData(); save(); return s; }
   function resultsText(){
     const w = wi, aw = D.o + w, out = [D.n + ' · settimana ' + (aw+1) + ' (dal ' + fday(addD(D.s, 7*w)) + ')'];
     D.d.forEach(d=>{ const rows = []; d.l.forEach(l=>{ const sets = l.w[w] || [], vs = sets.map((_,k)=>X(aw, l.i, k)), n = vs.filter(v=>v.ok).length; if (!n) return;
@@ -148,11 +159,12 @@ main{max-width:720px;margin:0 auto;padding:12px}
     if (a==='tstop') { stopTimer(); return; }
     if (!D) return;
     if (a==='ok') { const l = lineOf(b.dataset.l), k = +b.dataset.k; if (!l) return; const kk = (D.o + wi) + '|' + l.i + '|' + k, v = st.x[kk] || {};
-      if (v.ok) { v.ok = 0; st.x[kk] = v; save(); stopTimer(); } else { const s = markDone(l, k); startTimer(s.rest, 'Recupero'); }
+      if (v.ok) { v.ok = 0; st.x[kk] = v; touchData(); save(); stopTimer(); } else { const s = markDone(l, k); startTimer(s.rest, 'Recupero'); }
       render(true); return; }
     if (a==='go') { const l = lineOf(b.dataset.l), k = +b.dataset.k; if (!l) return; const s = S((l.w[wi]||[])[k]), ws = workSec(s);
       startTimer(ws, 'Lavoro · serie ' + (k+1) + ' · ' + dur(ws), () => { if (!X(D.o + wi, l.i, k).ok) markDone(l, k); render(true); startTimer(s.rest, 'Recupero'); }); return; }
     if (a==='rest') { startTimer(+b.dataset.s, 'Recupero'); return; }
+    if (a==='golast') { const L = st.last, w = L ? L.aw - D.o : -1; if (w>=0 && w<D.k) { wi = w; const i = D.d.findIndex(x=>x.i===L.d); di = i<0 ? 0 : i; save(); render(); } return; }
     if (a==='wk') { wi = Math.max(0, Math.min(D.k-1, wi + (+b.dataset.v))); save(); render(); return; }
     if (a==='today') { wi = Math.max(0, Math.min(D.k-1, weekNow())); save(); render(); return; }
     if (a==='day') { di = +b.dataset.i; render(); return; }
@@ -164,14 +176,16 @@ main{max-width:720px;margin:0 auto;padding:12px}
       <li>Se hai usato un carico diverso, scrivilo nella casella dei kg. Nelle serie «max» scrivi quante ripetizioni hai fatto.</li>
       <li>Tocca la figura per ingrandirla.</li>
       <li>Quello che segni resta salvato su questo telefono. Apri sempre la scheda dallo stesso link che ti ha mandato l’allenatore.</li>
-      <li>A fine settimana tocca «Manda i risultati all’allenatore».</li></ol>
+      <li>A fine settimana tocca «Manda i risultati all’allenatore».</li>
+      <li>Se Safari o Chrome sono in navigazione privata, quello che segni si cancella quando chiudi la pagina: apri il link in una finestra normale.</li></ol>
+      <p class="diag">Salvataggio ${saveOk ? 'attivo' : 'non attivo'} · ${Object.keys(st.x).filter(k=>st.x[k] && (st.x[k].ok || st.x[k].kg || st.x[k].r)).length} serie salvate${st.ts ? ' · ultima modifica ' + whenT(st.ts) : ''}</p>
       <button class="btn pri" data-a="close">Ho capito</button><button class="btn" data-a="reset">Cancella quello che ho segnato questa settimana</button>`); return; }
     if (a==='reset') { if (!b.dataset.ok) { b.dataset.ok = 1; b.textContent = 'Tocca di nuovo per cancellare'; return; }
       const p = (D.o + wi) + '|'; Object.keys(st.x).forEach(k=>{ if (k.indexOf(p)===0) delete st.x[k]; }); Object.keys(st.dd).forEach(k=>{ if (k.indexOf(p)===0) delete st.dd[k]; });
-      save(); const o = b.closest('.ov'); if (o) o.remove(); render(true); toast('Settimana azzerata'); return; }
+      st.ts = Date.now(); save(); const o = b.closest('.ov'); if (o) o.remove(); render(true); toast('Settimana azzerata'); return; }
   });
   document.addEventListener('input', e => { const i = e.target.closest('input[data-f]'); if (!i || !D) return;
-    const kk = (D.o + wi) + '|' + i.dataset.l + '|' + i.dataset.k, v = st.x[kk] || {}; v[i.dataset.f] = i.value.trim(); st.x[kk] = v; save(); });
+    const kk = (D.o + wi) + '|' + i.dataset.l + '|' + i.dataset.k, v = st.x[kk] || {}; v[i.dataset.f] = i.value.trim(); st.x[kk] = v; touchData(); save(); });
 
   // link lungo: la scheda compressa è nel link
   async function unpack(h){ const m = /^1\.([A-Za-z0-9_-]+)$/.exec(h); return m ? JSON.parse(await inflate(b64d(m[1]))) : null; }
@@ -187,12 +201,15 @@ main{max-width:720px;margin:0 auto;padding:12px}
     const same = keep && D && D.id===x.id; D = x; D.k = D.k || 1; D.o = D.o || 0; D.W = D.W || D.k;
     let list = LS.get('sp:list', []); if (!Array.isArray(list)) list = []; list = list.filter(y=>y && y.id!==D.id); list.unshift({id:D.id, n:D.n, h}); LS.set('sp:list', list.slice(0, 20));
     key = 'sp:' + D.id; st = LS.get(key, null) || {}; st.x = st.x || {}; st.dd = st.dd || {};
+    if (!st.last) { let best = null; Object.keys(st.x).forEach(k=>{ const v = st.x[k]; if (v && v.t && (!best || v.t > best.t)) best = {k, t:v.t}; });
+      if (best) { const p = best.k.split('|'), ld = D.d.find(x=>x.l.some(l=>l.i===p[1])); if (ld) { st.last = {aw:+p[0], d:ld.i, t:best.t}; st.ts = st.ts || best.t; } } }
     saveOk = LS.set('sp:prova', 1);
     if (same && wi < D.k && di < D.d.length) { render(true); return true; }
     const cw = weekNow(), lw = st.w!=null ? st.w - D.o : -1;
     wi = cw>=0 && cw<D.k ? cw : lw>=0 && lw<D.k ? lw : cw<0 ? 0 : D.k-1;
-    const aw = D.o + wi, f = D.d.findIndex(d=>d.l.some(l=>(l.w[wi]||[]).some((_,k)=>!X(aw, l.i, k).ok)));
-    di = f<0 ? 0 : f; render(); return true;
+    const aw = D.o + wi, f = D.d.findIndex(d=>d.l.some(l=>(l.w[wi]||[]).some((_,k)=>!X(aw, l.i, k).ok))), L = st.last;
+    const td = L && L.aw===aw && iso(new Date(L.t))===iso(new Date()) ? D.d.findIndex(x=>x.i===L.d) : -1;
+    di = td>=0 ? td : f<0 ? 0 : f; render(); return true;
   }
   async function start(){
     stopTimer(); D = null;

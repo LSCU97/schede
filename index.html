@@ -114,12 +114,13 @@ main{max-width:720px;margin:0 auto;padding:12px}
     const ok = L.aw - D.o >= 0 && L.aw - D.o < D.k;
     return `<button class="lastb" data-a="golast"${ok ? '' : ' disabled'}><div><span>Ultimo allenamento segnato</span><b>${esc(ld.n)} · ${fdayW(iso(new Date(L.t)))}${L.aw!==aw ? ' · settimana ' + (L.aw+1) : ''}</b></div>${ok ? '<em>Rivedi ›</em>' : ''}</button>`; }
   function dayHTML(d, w, aw){
-    const s = dayStat(d), when = st.dd[aw + '|' + d.i], grp = {}; (d.g||[]).forEach(g=>{ grp[g[0]] = g; });
+    const s = dayStat(d), when = st.dd[aw + '|' + d.i], act = l => !!(l && (l.w[w]||[]).length), nAct = d.l.filter(act).length;
+    const gh = {}; (d.g||[]).forEach(g=>{ const on = g.filter(j=>act(d.l[j])), ls = [...new Set(on.map(j=>d.l[j].a))]; if (ls.length>1) gh[on[0]] = ls; });   // intestazione prima del primo che lavora
     const wc = o => o ? `<details class="wc"><summary>${esc(o.n)}</summary><ol>${(o.s||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ol></details>` : '';
     const gn = n => n===2 ? 'Superserie' : n===3 ? 'Trisserie' : 'Giant set';
-    return `<section class="day"><h2>${esc(d.n)}</h2><p class="meta">${d.t && d.t[w] ? 'circa ' + d.t[w] + ' min · ' : ''}${d.l.length} ${d.l.length===1 ? 'esercizio' : 'esercizi'} · ${s[0]} di ${s[1]} serie fatte${when ? ' · iniziato ' + fdayW(when) : ''}</p>
+    return `<section class="day"><h2>${esc(d.n)}</h2><p class="meta">${d.t && d.t[w] ? 'circa ' + d.t[w] + ' min · ' : ''}${nAct} ${nAct===1 ? 'esercizio' : 'esercizi'} · ${s[0]} di ${s[1]} serie fatte${when ? ' · iniziato ' + fdayW(when) : ''}</p>
       ${savedHTML()}${lastHTML(d, aw, s[0])}${s[0] ? '' : '<p class="tip">Tocca ✓ alla fine di ogni serie: parte il timer del recupero. Nelle serie a tempo tocca ▶.</p>'}
-      ${wc(d.wu)}${d.l.map((l,i)=>(grp[i] ? `<p class="grp">${gn(grp[i].length)}: ${grp[i].map(j=>esc((d.l[j]||{}).a)).join(' + ')} uno dopo l’altro, poi recupera</p>` : '') + exHTML(l, w, aw)).join('')}${wc(d.cd)}</section>`;
+      ${wc(d.wu)}${d.l.map((l,i)=>!act(l) ? '' : (gh[i] ? `<p class="grp">${gn(gh[i].length)}: ${gh[i].map(esc).join(' + ')} uno dopo l’altro, poi recupera</p>` : '') + exHTML(l, w, aw)).join('')}${wc(d.cd)}</section>`;
   }
   function render(keep){
     const y = window.scrollY, w = wi, aw = D.o + w, cw = weekNow(), ph = (D.ph||[])[w] || '', d = D.d[di];

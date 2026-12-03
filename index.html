@@ -61,7 +61,7 @@ main{max-width:720px;margin:0 auto;padding:12px}
   const b64d = s => { const b = atob(String(s).replace(/-/g, '+').replace(/_/g, '/')), u = new Uint8Array(b.length); for (let i=0; i<b.length; i++) u[i] = b.charCodeAt(i); return u; };
   const inflate = async u => new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
   // una serie nel link: [ripetizioni, kg, recupero in secondi, nota, durata in secondi]
-  const S = a => ({r: a && a[0]!=null ? String(a[0]) : '', kg: a ? a[1] : null, rest: a ? +a[2] || 0 : 0, tag: a && a[3] || '', sec: a ? a[4] : null});
+  const S = a => ({r: a && a[0]!=null ? String(a[0]) : '', kg: a ? a[1] : null, rest: a ? +a[2] || 0 : 0, tag: a && a[3] || '', sec: a ? a[4] : null, rq: a && a[5] || ''});
   const tgt = s => (s.r==='max' ? 'max' : repT(s.r)) + (s.sec!=null || isTime(s.r) || !s.r ? '' : ' rip') + (s.kg>0 ? ' · ' + kgT(s.kg) + ' kg' : s.kg===0 ? ' · corpo libero' : '');
   const workSec = s => s.sec>0 ? s.sec : (() => { const m = /(\d+)\s*[′']\s*(?:(\d+)\s*[″"]?)?/.exec(s.r), q = /(\d+)\s*[″"]/.exec(s.r); return m ? (+m[1])*60 + (+(m[2]||0)) : q ? +q[1] : 0; })();
   const msg = t => '<main><p class="msg">' + esc(t) + '</p></main>';
@@ -94,7 +94,7 @@ main{max-width:720px;margin:0 auto;padding:12px}
   function prevTxt(l, pw){ const out = []; for (let k=0; k<40; k++) { const v = st.x[pw + '|' + l.i + '|' + k]; if (v && v.ok) out.push([v.r ? v.r + ' rip' : '', v.kg ? v.kg + ' kg' : ''].filter(Boolean).join(' × ') || '✓'); } return out.join(' · '); }
   function exHTML(l, w, aw){
     const sets = (l.w[w]||[]).map(S), fig = FIGS[l.x] || '', rs = sets.slice(0, Math.max(1, sets.length-1)).map(s=>s.rest).filter(r=>r>0);
-    const lo = rs.length ? Math.min.apply(null, rs) : 0, hi = rs.length ? Math.max.apply(null, rs) : 0, rest = rs.length ? (lo===hi ? dur(lo) : dur(lo) + '–' + dur(hi)) : '';
+    const lo = rs.length ? Math.min.apply(null, rs) : 0, hi = rs.length ? Math.max.apply(null, rs) : 0, rest = rs.length ? (lo===hi ? dur(lo) : dur(lo) + '–' + dur(hi)) : '', rq = sets.map(s=>s.rq).filter(Boolean).filter((x,i,a)=>a.indexOf(x)===i).join(' / ');
     const done = sets.filter((_,k)=>X(aw, l.i, k).ok).length; let last = '';
     // la nota non ripete quello che dice già la serie («+5 kg», «corpo libero»)
     const rows = sets.map((s,k)=>{ const v = X(aw, l.i, k), tag = s.tag && s.tag!==last && !/^\+?\s*\d+(?:[.,]\d+)?\s*kg$|^corpo libero$/i.test(s.tag) ? s.tag : ''; last = s.tag;
@@ -106,8 +106,8 @@ main{max-width:720px;margin:0 auto;padding:12px}
         + `<button class="okb" data-a="ok" data-l="${esc(l.i)}" data-k="${k}" aria-pressed="${!!v.ok}" aria-label="Serie ${k+1} fatta">✓</button></li>`; }).join('');
     const prev = w>0 || D.o>0 ? prevTxt(l, aw-1) : '';
     return `<article class="ex${sets.length && done===sets.length ? ' done' : ''}"><div class="exh">${fig ? `<button class="fig" data-a="zoom" data-l="${esc(l.i)}" aria-label="Ingrandisci la figura">${fig}</button>` : ''}
-      <div class="exn"><span class="lab">${esc(l.a)}</span><h3>${esc(l.n)}</h3><p class="m">${esc(l.m)}${(l.L||[])[w] ? ' · ' + esc(l.L[w]) : ''}</p></div></div>
-      ${l.c ? `<p class="cue">${esc(l.c)}</p>` : ''}${hi ? `<button class="rb" data-a="rest" data-s="${hi}">⏱ Recupero ${rest}</button>` : ''}<ol class="sets">${rows}</ol>${prev ? `<p class="prev">La settimana prima: ${esc(prev)}</p>` : ''}</article>`;
+      <div class="exn"><span class="lab">${esc((l.A||[])[w] || l.a)}</span><h3>${esc(l.n)}</h3><p class="m">${esc(l.m)}${(l.L||[])[w] ? ' · ' + esc(l.L[w]) : ''}</p></div></div>
+      ${l.c ? `<p class="cue">${esc(l.c)}</p>` : ''}${hi ? `<button class="rb" data-a="rest" data-s="${hi}">⏱ Recupero ${rest}${rq ? ' · ' + esc(rq) : ''}</button>` : ''}<ol class="sets">${rows}</ol>${prev ? `<p class="prev">La settimana prima: ${esc(prev)}</p>` : ''}</article>`;
   }
   const savedHTML = () => st.ts && saveOk ? `<p class="saved">✓ Salvato su questo telefono · ultima modifica ${whenT(st.ts)}</p>` : '';
   function lastHTML(d, aw, n){ const L = st.last; if (n || !L || (L.aw===aw && L.d===d.i)) return ''; const ld = D.d.find(x=>x.i===L.d); if (!ld) return '';
@@ -115,7 +115,7 @@ main{max-width:720px;margin:0 auto;padding:12px}
     return `<button class="lastb" data-a="golast"${ok ? '' : ' disabled'}><div><span>Ultimo allenamento segnato</span><b>${esc(ld.n)} · ${fdayW(iso(new Date(L.t)))}${L.aw!==aw ? ' · settimana ' + (L.aw+1) : ''}</b></div>${ok ? '<em>Rivedi ›</em>' : ''}</button>`; }
   function dayHTML(d, w, aw){
     const s = dayStat(d), when = st.dd[aw + '|' + d.i], act = l => !!(l && (l.w[w]||[]).length), nAct = d.l.filter(act).length;
-    const gh = {}; (d.g||[]).forEach(g=>{ const on = g.filter(j=>act(d.l[j])), ls = [...new Set(on.map(j=>d.l[j].a))]; if (ls.length>1) gh[on[0]] = ls; });   // intestazione prima del primo che lavora
+    const gh = {}; (d.g||[]).forEach(g=>{ const on = g.filter(j=>act(d.l[j])), ls = [...new Set(on.map(j=>(d.l[j].A||[])[w] || d.l[j].a))]; if (ls.length>1) gh[on[0]] = ls; });   // intestazione prima del primo che lavora
     const wc = o => o ? `<details class="wc"><summary>${esc(o.n)}</summary><ol>${(o.s||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ol></details>` : '';
     const gn = n => n===2 ? 'Superserie' : n===3 ? 'Trisserie' : 'Giant set';
     return `<section class="day"><h2>${esc(d.n)}</h2><p class="meta">${d.t && d.t[w] ? 'circa ' + d.t[w] + ' min · ' : ''}${nAct} ${nAct===1 ? 'esercizio' : 'esercizi'} · ${s[0]} di ${s[1]} serie fatte${when ? ' · iniziato ' + fdayW(when) : ''}</p>
@@ -144,7 +144,7 @@ main{max-width:720px;margin:0 auto;padding:12px}
   function resultsText(){
     const w = wi, aw = D.o + w, out = [D.n + ' · settimana ' + (aw+1) + ' (dal ' + fday(addD(D.s, 7*w)) + ')'];
     D.d.forEach(d=>{ const rows = []; d.l.forEach(l=>{ const sets = l.w[w] || [], vs = sets.map((_,k)=>X(aw, l.i, k)), n = vs.filter(v=>v.ok).length; if (!n) return;
-      rows.push(l.a + '. ' + l.n + ': ' + vs.map(v=>v.ok ? ([v.r ? v.r + ' rip' : '', v.kg ? v.kg + ' kg' : ''].filter(Boolean).join(' × ') || '✓') : '—').join(' · ') + ' (' + n + ' di ' + sets.length + ')'); });
+      rows.push(((l.A||[])[w] || l.a) + '. ' + l.n + ': ' + vs.map(v=>v.ok ? ([v.r ? v.r + ' rip' : '', v.kg ? v.kg + ' kg' : ''].filter(Boolean).join(' × ') || '✓') : '—').join(' · ') + ' (' + n + ' di ' + sets.length + ')'); });
       if (rows.length) { const when = st.dd[aw + '|' + d.i]; out.push('', d.n + (when ? ' · ' + fdayW(when) : '')); rows.forEach(r=>out.push(r)); } });
     return out.length > 1 ? out.join('\n') : '';
   }

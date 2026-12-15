@@ -30,6 +30,7 @@ main{max-width:720px;margin:0 auto;padding:12px}
 .set.ok .okb{background:#1baf7a;border-color:#1baf7a;color:#fff} .set.ok .tg{color:var(--muted)}
 .prev{margin:8px 0 0;font-size:13px;color:var(--muted)}
 .grp{margin:4px 2px 8px;font-size:12.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-2)}
+.nxt{display:inline-block;margin:10px 0 0;padding:7px 12px;border-radius:999px;background:var(--surface-2);font-weight:600;font-size:14px;color:var(--ink-2)}
 .wc{background:var(--surface);border-radius:16px;padding:12px 14px;margin:0 0 12px} .wc summary{font-weight:700;cursor:pointer} .wc ol{margin:8px 0 0 18px;padding:0;font-size:14.5px} .wc li{margin:3px 0}
 .foot{display:grid;gap:8px;margin:18px 0 0}
 .btn{display:block;width:100%;min-height:50px;border-radius:12px;border:1px solid var(--line-2);background:var(--surface);font-weight:700;font-size:16px;margin-top:8px} .btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
@@ -61,7 +62,7 @@ main{max-width:720px;margin:0 auto;padding:12px}
   const b64d = s => { const b = atob(String(s).replace(/-/g, '+').replace(/_/g, '/')), u = new Uint8Array(b.length); for (let i=0; i<b.length; i++) u[i] = b.charCodeAt(i); return u; };
   const inflate = async u => new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
   // una serie nel link: [ripetizioni, kg, recupero in secondi, nota, durata in secondi]
-  const S = a => ({r: a && a[0]!=null ? String(a[0]) : '', kg: a ? a[1] : null, rest: a ? +a[2] || 0 : 0, tag: a && a[3] || '', sec: a ? a[4] : null, rq: a && a[5] || ''});
+  const S = a => ({r: a && a[0]!=null ? String(a[0]) : '', kg: a ? a[1] : null, rest: a ? +a[2] || 0 : 0, tag: a && a[3] || '', sec: a ? a[4] : null, rq: a && a[5] || '', nx: a && a[6] || ''});
   const tgt = s => (s.r==='max' ? 'max' : repT(s.r)) + (s.sec!=null || isTime(s.r) || !s.r ? '' : ' rip') + (s.kg>0 ? ' · ' + kgT(s.kg) + ' kg' : s.kg===0 ? ' · corpo libero' : '');
   const workSec = s => s.sec>0 ? s.sec : (() => { const m = /(\d+)\s*[′']\s*(?:(\d+)\s*[″"]?)?/.exec(s.r), q = /(\d+)\s*[″"]/.exec(s.r); return m ? (+m[1])*60 + (+(m[2]||0)) : q ? +q[1] : 0; })();
   const msg = t => '<main><p class="msg">' + esc(t) + '</p></main>';
@@ -95,6 +96,7 @@ main{max-width:720px;margin:0 auto;padding:12px}
   function exHTML(l, w, aw){
     const sets = (l.w[w]||[]).map(S), fig = FIGS[l.x] || '', rs = sets.slice(0, Math.max(1, sets.length-1)).map(s=>s.rest).filter(r=>r>0);
     const lo = rs.length ? Math.min.apply(null, rs) : 0, hi = rs.length ? Math.max.apply(null, rs) : 0, rest = rs.length ? (lo===hi ? dur(lo) : dur(lo) + '–' + dur(hi)) : '', rq = sets.map(s=>s.rq).filter(Boolean).filter((x,i,a)=>a.indexOf(x)===i).join(' / ');
+    const nx = sets.length && sets[0].nx ? sets[0] : null;   // superserie: dopo la serie si passa subito al prossimo esercizio
     const done = sets.filter((_,k)=>X(aw, l.i, k).ok).length; let last = '';
     // la nota non ripete quello che dice già la serie («+5 kg», «corpo libero»)
     const rows = sets.map((s,k)=>{ const v = X(aw, l.i, k), tag = s.tag && s.tag!==last && !/^\+?\s*\d+(?:[.,]\d+)?\s*kg$|^corpo libero$/i.test(s.tag) ? s.tag : ''; last = s.tag;
@@ -107,7 +109,7 @@ main{max-width:720px;margin:0 auto;padding:12px}
     const prev = w>0 || D.o>0 ? prevTxt(l, aw-1) : '';
     return `<article class="ex${sets.length && done===sets.length ? ' done' : ''}"><div class="exh">${fig ? `<button class="fig" data-a="zoom" data-l="${esc(l.i)}" aria-label="Ingrandisci la figura">${fig}</button>` : ''}
       <div class="exn"><span class="lab">${esc((l.A||[])[w] || l.a)}</span><h3>${esc(l.n)}</h3><p class="m">${esc(l.m)}${(l.L||[])[w] ? ' · ' + esc(l.L[w]) : ''}</p></div></div>
-      ${l.c ? `<p class="cue">${esc(l.c)}</p>` : ''}${hi ? `<button class="rb" data-a="rest" data-s="${hi}">⏱ Recupero ${rest}${rq ? ' · ' + esc(rq) : ''}</button>` : ''}<ol class="sets">${rows}</ol>${prev ? `<p class="prev">La settimana prima: ${esc(prev)}</p>` : ''}</article>`;
+      ${l.c ? `<p class="cue">${esc(l.c)}</p>` : ''}${nx ? `<p class="nxt">Dopo ogni serie: ${nx.rest>0 ? dur(nx.rest) + ' di pausa, poi ' : 'subito '}${esc(nx.nx)}</p>` : hi ? `<button class="rb" data-a="rest" data-s="${hi}">⏱ Recupero ${rest}${rq ? ' · ' + esc(rq) : ''}</button>` : ''}<ol class="sets">${rows}</ol>${prev ? `<p class="prev">La settimana prima: ${esc(prev)}</p>` : ''}</article>`;
   }
   const savedHTML = () => st.ts && saveOk ? `<p class="saved">✓ Salvato su questo telefono · ultima modifica ${whenT(st.ts)}</p>` : '';
   function lastHTML(d, aw, n){ const L = st.last; if (n || !L || (L.aw===aw && L.d===d.i)) return ''; const ld = D.d.find(x=>x.i===L.d); if (!ld) return '';
@@ -120,7 +122,8 @@ main{max-width:720px;margin:0 auto;padding:12px}
     const gn = n => n===2 ? 'Superserie' : n===3 ? 'Trisserie' : 'Giant set';
     return `<section class="day"><h2>${esc(d.n)}</h2><p class="meta">${d.t && d.t[w] ? 'circa ' + d.t[w] + ' min · ' : ''}${nAct} ${nAct===1 ? 'esercizio' : 'esercizi'} · ${s[0]} di ${s[1]} serie fatte${when ? ' · iniziato ' + fdayW(when) : ''}</p>
       ${savedHTML()}${lastHTML(d, aw, s[0])}${s[0] ? '' : '<p class="tip">Tocca ✓ alla fine di ogni serie: parte il timer del recupero. Nelle serie a tempo tocca ▶.</p>'}
-      ${wc(d.wu)}${d.l.map((l,i)=>!act(l) ? '' : (gh[i] ? `<p class="grp">${gn(gh[i].length)}: ${gh[i].map(esc).join(' + ')} uno dopo l’altro, poi recupera</p>` : '') + exHTML(l, w, aw)).join('')}${wc(d.cd)}</section>`;
+      ${wc(d.wu)}${d.l.map((l,i)=>{ if (!act(l)) return ''; const r = ((d.R||[])[w]||{})[i], rt = r && r[1] ? ' ' + (r[0]===r[1] ? dur(r[1]) : dur(r[0]) + '–' + dur(r[1])) : '';
+        return (gh[i] ? `<p class="grp">${gn(gh[i].length)}: ${gh[i].map(esc).join(' + ')} uno dopo l’altro${r ? (r[2] ? ' (' + dur(r[2]) + ' tra uno e l’altro)' : ' senza pausa') : ''}, poi recupera${rt}</p>` : '') + exHTML(l, w, aw); }).join('')}${wc(d.cd)}</section>`;
   }
   function render(keep){
     const y = window.scrollY, w = wi, aw = D.o + w, cw = weekNow(), ph = (D.ph||[])[w] || '', d = D.d[di];
@@ -160,10 +163,10 @@ main{max-width:720px;margin:0 auto;padding:12px}
     if (a==='tstop') { stopTimer(); return; }
     if (!D) return;
     if (a==='ok') { const l = lineOf(b.dataset.l), k = +b.dataset.k; if (!l) return; const kk = (D.o + wi) + '|' + l.i + '|' + k, v = st.x[kk] || {};
-      if (v.ok) { v.ok = 0; st.x[kk] = v; touchData(); save(); stopTimer(); } else { const s = markDone(l, k); startTimer(s.rest, 'Recupero'); }
+      if (v.ok) { v.ok = 0; st.x[kk] = v; touchData(); save(); stopTimer(); } else { const s = markDone(l, k); startTimer(s.rest, s.nx ? 'Pausa, poi ' + s.nx : 'Recupero'); }
       render(true); return; }
     if (a==='go') { const l = lineOf(b.dataset.l), k = +b.dataset.k; if (!l) return; const s = S((l.w[wi]||[])[k]), ws = workSec(s);
-      startTimer(ws, 'Lavoro · serie ' + (k+1) + ' · ' + dur(ws), () => { if (!X(D.o + wi, l.i, k).ok) markDone(l, k); render(true); startTimer(s.rest, 'Recupero'); }); return; }
+      startTimer(ws, 'Lavoro · serie ' + (k+1) + ' · ' + dur(ws), () => { if (!X(D.o + wi, l.i, k).ok) markDone(l, k); render(true); startTimer(s.rest, s.nx ? 'Pausa, poi ' + s.nx : 'Recupero'); }); return; }
     if (a==='rest') { startTimer(+b.dataset.s, 'Recupero'); return; }
     if (a==='golast') { const L = st.last, w = L ? L.aw - D.o : -1; if (w>=0 && w<D.k) { wi = w; const i = D.d.findIndex(x=>x.i===L.d); di = i<0 ? 0 : i; save(); render(); } return; }
     if (a==='wk') { wi = Math.max(0, Math.min(D.k-1, wi + (+b.dataset.v))); save(); render(); return; }
